@@ -109,7 +109,7 @@
   }
   function updatePos() {
     const n = cardsEl.children.length;
-    $('pos').textContent = n ? Math.min(cardIndex() + 1, n) + ' / ' + n : '';
+    $('pos').textContent = n ? Math.min(cardIndex() + 1, n) + ' / ' + Math.max(n, story.parts.length) : '';
   }
   cardsEl.addEventListener('scroll', () => requestAnimationFrame(updatePos), { passive: true });
   cardsEl.addEventListener('keydown', (e) => {
@@ -138,18 +138,199 @@
     };
     requestAnimationFrame(step);
   }
-  let io = null;
-  function watchCards() {
-    if (io) io.disconnect();
-    io = new IntersectionObserver((entries) => {
-      for (const en of entries) {
-        if (!en.isIntersecting || en.target.classList.contains('in')) continue;
-        en.target.classList.add('in');
-        en.target.querySelectorAll('.num-big, .stat .v, .share .v:not(.s)').forEach(countUp);
-      }
-    }, { root: cardsEl, threshold: 0.45 });
-    for (const c of cardsEl.children) io.observe(c);
+  const io = new IntersectionObserver((entries) => {
+    for (const en of entries) {
+      if (!en.isIntersecting || en.target.classList.contains('in')) continue;
+      en.target.classList.add('in');
+      en.target.querySelectorAll('.num-big, .stat .v, .share .v:not(.s)').forEach(countUp);
+    }
+  }, { root: cardsEl, threshold: 0.45 });
+
+  /* The story is revealed in batches: everything up to and including the next guessing game.
+     Cards after an unanswered game aren't in the page yet, so scrolling can't spoil the answer. */
+  const story = { parts: [], at: 0 };
+  function revealMore() {
+    let html = '';
+    while (story.at < story.parts.length) {
+      const h = story.parts[story.at++];
+      html += h;
+      if (h.startsWith('<section class="card quiz')) break;
+    }
+    if (!html) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    for (const n of [...tmp.children]) { cardsEl.appendChild(n); io.observe(n); loadPosters(n); }
+    updatePos();
   }
+
+  /* ---------- Guessing games ---------- */
+  const QUIZ = new Map();
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const okSet = (opts, test) => new Set(opts.map((o, i) => (test(o) ? i : -1)).filter((i) => i >= 0));
+  const tile = (title, year, i, r) => '<span class="ltile" data-t="' + esc(title) + '" data-y="' + year + '" style="--h:' + hue(title) + ';--i:' + i + '"><span>' + esc(r.fmtTitle(title)) + '</span></span>';
+  const posterOpt = (i, title, year, label, r) => '<button class="qopt" type="button" data-o="' + i + '"><span class="qposter">' + tile(title, year, i, r) + '</span><b class="qt">' + esc(r.fmtTitle(title)) + '</b><em class="qv">' + esc(label) + '</em></button>';
+  /* cfg: cols, ok (set of correct option indexes), answer (shown after any pick), miss(i) (extra line for a wrong pick), plain (no "Yes!/Not quite."), after(section, picked) */
+  function quizCard(key, q, opts, cfg) {
+    QUIZ.set(key, cfg);
+    return '<section class="card quiz" data-key="' + key + '"><div class="face"><div class="tag">Guess</div><h2>' + q + '</h2>' +
+      '<div class="qgrid" style="--n:' + cfg.cols + '">' + opts + '</div>' +
+      '<p class="qres" aria-live="polite"></p>' +
+      '<div class="qfoot"><button class="btn white qnext" type="button" hidden>Next</button></div>' +
+      '<p class="fine">Unofficial · not affiliated with AMC</p></div></section>';
+  }
+
+  function quizMonth(r) {
+    const max = Math.max(...r.months.map((m) => m.n));
+    if (r.months.filter((m) => m.n).length < 2) return '';
+    const ok = okSet(r.months, (m) => m.n === max);
+    const tops = [...ok].map((i) => MONTH_NAMES[i]);
+    const opts = r.months.map((m, i) => '<button class="qopt qm" type="button" data-o="' + i + '" style="--mh:' + Math.round((m.n / max) * 100) + '%;--d:' + i + '"><i></i><span>' + MONTHS[i] + '</span><em class="qv">' + m.n + '</em></button>').join('');
+    return quizCard('q-year', 'Which month did you go to the movies most?', opts, {
+      cols: 4, ok,
+      answer: '<b>' + esc(tops.join(' and ')) + '</b>: ' + plural(max, 'movie') + (tops.length > 1 ? ' each.' : '.'),
+      miss: (i) => MONTH_NAMES[i] + ' had ' + plural(r.months[i].n, 'movie') + '.'
+    });
+  }
+
+  function quizPlanner(r) {
+    const best = r.lead.longest;
+    if (!best || best.leadDays < 1) return '';
+    const max = best.leadDays;
+    const byMovie = new Map();
+    for (const s of r.shows) if (s.leadDays >= 0 && s.movie !== best.movie && s.leadDays < max && (!byMovie.has(s.movie) || s.leadDays > byMovie.get(s.movie).leadDays)) byMovie.set(s.movie, s);
+    const decoys = shuffle([...byMovie.values()]).slice(0, 2);
+    if (decoys.length < 2) return '';
+    const opts = shuffle([best, ...decoys]);
+    const days = (n) => (n === 0 ? 'Same day' : plural(n, 'day') + ' ahead');
+    return quizCard('q-planner', 'Which one did you book furthest in advance?', opts.map((s, i) => posterOpt(i, s.movie, s.local.year, days(s.leadDays), r)).join(''), {
+      cols: 3, ok: okSet(opts, (s) => s.leadDays === max),
+      answer: '<b>' + esc(r.fmtTitle(best.movie)) + '</b>: you bought tickets ' + plural(max, 'day') + ' before the show.'
+    });
+  }
+
+  function quizFell(r) {
+    /* Only movies they never ended up seeing: no live order for that title anywhere in the export, including later dates. */
+    const key = (t) => norm(cleanTitle(t));
+    const live = new Set((state.data.orders || []).filter((o) => o.kind === 'movie' && S.orderStatus(o) === 'ok').map((o) => key(o.movie)));
+    const cand = r.fellThrough.filter((f) => !live.has(key(f.movie)));
+    if (!cand.length) return '';
+    const miss = cand[Math.floor(Math.random() * cand.length)];
+    const seen = new Map(); for (const s of r.shows) if (!seen.has(s.movie)) seen.set(s.movie, s);
+    const decoys = shuffle([...seen.values()]).slice(0, 3);
+    if (decoys.length < 2) return '';
+    const opts = shuffle([{ movie: miss.movie, local: miss.local, miss: true }, ...decoys]);
+    return quizCard('q-fell', 'One of these you never actually saw. Which one?', opts.map((o, i) => posterOpt(i, o.movie, o.local.year, o.miss ? 'Cancelled · ' + fmtDate(o.local) : 'Seen · ' + fmtDate(o.local), r)).join(''), {
+      cols: opts.length, ok: okSet(opts, (o) => o.miss),
+      answer: 'You booked <b>' + esc(r.fmtTitle(miss.movie)) + '</b> for ' + fmtDate(miss.local) + ', then never went.',
+      miss: (i) => 'You did see ' + esc(r.fmtTitle(opts[i].movie)) + '.'
+    });
+  }
+
+  function quizCrew(r) {
+    const byMovie = new Map();
+    for (const s of r.shows) if (!byMovie.has(s.movie) || s.crew > byMovie.get(s.movie).crew) byMovie.set(s.movie, s);
+    const list = [...byMovie.values()];
+    if (list.length < 3) return '';
+    const max = Math.max(...list.map((s) => s.crew));
+    const solo = max <= 1;
+    let opts;
+    if (solo) opts = shuffle(list).slice(0, 3);
+    else {
+      const best = r.shows.filter((s) => s.crew === max)[0];
+      const decoys = shuffle(list.filter((s) => s.crew < max && s.crew > 1)).concat(shuffle(list.filter((s) => s.crew === 1))).slice(0, 2);
+      if (decoys.length < 2) return '';
+      opts = shuffle([best, ...decoys]);
+    }
+    const people = (n) => (n === 1 ? 'Just you' : n + ' people');
+    const best = r.shows.filter((s) => s.crew === max)[0];
+    const ties = r.shows.filter((s) => s.crew === max).length - 1;
+    return quizCard('q-crew', 'Which outing had your biggest crew?', opts.map((s, i) => posterOpt(i, s.movie, s.local.year, people(s.crew), r)).join(''), {
+      cols: 3, plain: solo,
+      ok: solo ? new Set([0, 1, 2]) : okSet(opts, (s) => s.crew === max),
+      answer: solo ? 'Trick question: every movie this year was a party of one. A true solo cinephile.' : '<b>' + max + ' of you</b> for ' + esc(r.fmtTitle(best.movie)) + '.' + (ties ? ' You had ' + plural(ties, 'other outing') + ' that big too.' : ''),
+      after: (sec) => crewBubbles(sec, opts, r)
+    });
+  }
+
+  /* People bubbles gather from the middle of the grid onto each poster: one per person in that group. */
+  function crewBubbles(sec, opts, r) {
+    const grid = sec.querySelector('.qgrid');
+    const bubs = [];
+    sec.querySelectorAll('.qopt').forEach((b, i) => {
+      const s = opts[i];
+      const names = [r.self || 'You', ...s.people.map((p) => r.nameOf(p))];
+      while (names.length < s.crew) names.push('');
+      names.length = Math.max(1, s.crew);
+      const shown = names.slice(0, 12);
+      const wrap = document.createElement('span');
+      wrap.className = 'bubs';
+      wrap.innerHTML = shown.map((n, k) => {
+        const more = k === 11 && names.length > 12;
+        const label = more ? '+' + (names.length - 11) : n ? n.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() : '?';
+        return '<i class="bub' + (k === 0 ? ' me' : '') + '" style="--bh:' + hue(n || String(k)) + '" title="' + esc(k === 0 ? 'You' : n || 'Guest') + '">' + esc(label) + '</i>';
+      }).join('');
+      b.querySelector('.qposter').appendChild(wrap);
+      bubs.push(...wrap.children);
+    });
+    if (reduced()) return;
+    const g = grid.getBoundingClientRect();
+    const cx = g.left + g.width / 2, cy = g.top + g.height * 0.35;
+    bubs.forEach((el, k) => {
+      const b = el.getBoundingClientRect();
+      el.style.transition = 'none';
+      el.style.opacity = '0';
+      el.style.transform = 'translate(' + (cx - b.left - b.width / 2 + (Math.random() - 0.5) * 60) + 'px,' + (cy - b.top - b.height / 2 + (Math.random() - 0.5) * 60) + 'px) scale(.4)';
+      el.style.setProperty('--k', k);
+    });
+    void grid.offsetWidth;
+    bubs.forEach((el) => { el.style.transition = ''; el.style.opacity = ''; el.style.transform = ''; });
+  }
+
+  function quizRewatch(r) {
+    if (!r.repeats.length) return '';
+    const counts = new Map(), first = new Map();
+    for (const s of r.shows) { counts.set(s.movie, (counts.get(s.movie) || 0) + 1); if (!first.has(s.movie)) first.set(s.movie, s); }
+    const max = r.repeats[0][1];
+    const best = r.repeats[0][0];
+    const ties = r.repeats.filter(([, n]) => n === max).length - 1;
+    const others = [...counts.keys()].filter((t) => counts.get(t) < max);
+    const decoys = shuffle(others.filter((t) => counts.get(t) > 1)).concat(shuffle(others.filter((t) => counts.get(t) === 1))).slice(0, 2);
+    if (decoys.length < 2) return '';
+    const opts = shuffle([best, ...decoys]);
+    return quizCard('q-rewatch', 'Which movie did you see the most?', opts.map((t, i) => posterOpt(i, t, first.get(t).local.year, counts.get(t) === 1 ? 'Once' : 'Seen ' + counts.get(t) + '×', r)).join(''), {
+      cols: 3, ok: okSet(opts, (t) => counts.get(t) === max),
+      answer: 'You saw <b>' + esc(r.fmtTitle(best)) + '</b> ' + max + ' times.' + (ties ? ' ' + plural(ties, 'other movie') + ' tied it.' : '')
+    });
+  }
+
+  cardsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('.qopt, .qnext');
+    if (!b) return;
+    const sec = b.closest('.quiz');
+    if (b.classList.contains('qnext')) {
+      const nx = sec.nextElementSibling;
+      if (nx) cardsEl.scrollTo({ top: nx.offsetTop, behavior: reduced() ? 'auto' : 'smooth' });
+      return;
+    }
+    if (sec.classList.contains('done')) return;
+    const q = QUIZ.get(sec.dataset.key);
+    const picked = +b.dataset.o;
+    const good = q.ok.has(picked);
+    sec.classList.add('done');
+    for (const o of sec.querySelectorAll('.qopt')) {
+      const i = +o.dataset.o;
+      o.disabled = true;
+      if (q.ok.has(i)) o.classList.add('right');
+      if (i === picked) o.classList.add('picked', good ? 'yes' : 'wrong');
+    }
+    const lead = q.plain ? '' : good ? 'Yes! ' : 'Not quite. ';
+    sec.querySelector('.qres').innerHTML = lead + (!good && q.miss ? q.miss(picked) + ' ' : '') + q.answer;
+    if (q.after) q.after(sec, picked);
+    revealMore();
+    const nx = sec.querySelector('.qnext');
+    nx.hidden = !sec.nextElementSibling;
+  });
 
   const KEYS = { 'The movies': 'movies', 'Your theater': 'theatre', 'Your auditorium': 'aud', 'Where you sit': 'seats', 'When you go': 'when', 'Your year': 'year', 'Planner or spontaneous?': 'planner', 'Your entourage': 'entourage', 'The money': 'money', 'Plans that fell through': 'fell', 'Fun facts': 'fun', 'Share card': 'share', 'Biggest crews': 'crew', 'Rewatches': 'rewatch' };
   const card = (cls, tag, body, hint) => '<section class="card ' + cls + '" data-key="' + (KEYS[tag] || 'intro') + '"><div class="face"><div class="tag">' + esc(tag) + '</div>' + body + (hint ? '<div class="hint">' + esc(hint) + '</div>' : '') + '<p class="fine">Unofficial · not affiliated with AMC</p></div></section>';
@@ -193,7 +374,7 @@
     let h = '<div class="screen"></div><small>SCREEN</small><div class="seatgrid" style="grid-template-columns:16px repeat(' + maxNum + ',minmax(0,1fr))" role="img" aria-label="Seat map of every seat in your bookings">';
     for (const L of letters) {
       h += '<span class="r">' + L + '</span>';
-      for (let n = 1; n <= maxNum; n++) {
+      for (let n = maxNum; n >= 1; n--) {
         const c = cnt.get(L + n) || 0;
         const bg = c ? 'rgba(226,24,54,' + (0.45 + 0.55 * (c / maxC)).toFixed(2) + ')' : (rowCnt.get(L) ? '#3a1d44' : '#2b1236');
         h += '<i style="background:' + bg + ';--d:' + (letters.indexOf(L) * 45 + n * 6) + 'ms"></i>';
@@ -203,6 +384,7 @@
   }
 
   function renderStory(r, keys) {
+    QUIZ.clear();
     const year = r.year;
     const out = [];
     const hrs = Math.floor(r.minutes / 60), mins = r.minutes % 60;
@@ -248,11 +430,13 @@
       '<p class="sub">SHOWTIME</p>' +
       vbars(r.hours.slice(r.hours.findIndex((h) => h.n), r.hours.length - [...r.hours].reverse().findIndex((h) => h.n)).map((h) => ({ label: hourLabel(h.h).replace('m', ''), n: h.n })))));
 
+    const qm = quizMonth(r); if (qm) out.push(qm);
     out.push(card('', 'Your year',
       '<h2>' + esc(({ Jan: 'January', Feb: 'February', Mar: 'March', Apr: 'April', May: 'May', Jun: 'June', Jul: 'July', Aug: 'August', Sep: 'September', Oct: 'October', Nov: 'November', Dec: 'December' })[r.topMonth.label]) + ' was your busiest month</h2>' +
       '<p class="lead">' + plural(r.topMonth.n, 'movie') + ' that month. ' + (r.months.filter((m) => m.n).length === 12 ? 'You went every single month.' : plural(r.months.filter((m) => m.n).length, 'month') + ' with at least one movie.') + '</p>' +
       vbars(r.months.map((m, i) => ({ label: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][i], n: m.n })), 'slant')));
 
+    const qp = quizPlanner(r); if (qp) out.push(qp);
     const L = r.lead;
     const days = (n) => (n === 0 ? 'same day' : plural(n, 'day') + ' ahead');
     out.push(card('', 'Planner or spontaneous?',
@@ -281,6 +465,7 @@
       stat(M.premium, 'of ' + r.count + ' tickets at $20+') + stat(M.priciest ? money(M.priciest.price) : '-', 'priciest seat' + (M.priciest ? ': ' + r.fmtTitle(M.priciest.movie) : '')) + '</div>' +
       (M.food.length ? '<p class="lead">Concessions: ' + plural(M.food.length, 'order') + ', ' + money(M.foodTotal) + '. ' + esc([...new Set(M.food.map((o) => o.title))].length === 1 ? 'All ' + M.food[0].title.toLowerCase() + '. Consistent.' : '') + '</p>' : '<p class="lead">No concessions ordered in the app. Disciplined.</p>')));
 
+    const qf = quizFell(r); if (qf) out.push(qf);
     if (r.fellThrough.length || r.cancelledOrders) {
       out.push(card('', 'Plans that fell through',
         '<h2>' + plural(r.fellThrough.length, 'movie') + ' you almost saw</h2>' +
@@ -288,6 +473,7 @@
         '<p class="mut">' + plural(r.cancelledOrders, 'order') + ' cancelled or refunded in ' + year + ' in total.</p>'));
     }
 
+    const qc = quizCrew(r); if (qc) out.push(qc);
     const crews = r.shows.filter((s) => s.crew > 1).sort((a, b) => b.crew - a.crew || a.local.date - b.local.date).slice(0, 5);
     if (crews.length) {
       out.push(card('', 'Biggest crews',
@@ -297,6 +483,7 @@
         '<p class="mut" style="font-size:14px">Counts groups you booked, plus tickets you bought for friends.</p>'));
     }
 
+    const qr = quizRewatch(r); if (qr) out.push(qr);
     if (r.repeats.length) {
       out.push(card('', 'Rewatches',
         '<h2>You went back for more</h2>' +
@@ -306,7 +493,7 @@
 
     out.push(card('red', 'Fun facts',
       '<h2>Things you sat through</h2><div class="stats">' +
-      stat(r.count, 'Nicole Kidman openers') + stat(Math.round((r.count * 25) / 60) + ' h', 'of trailers and ads (about 25 min a show)') +
+      stat(r.count * 12 < 60 ? r.count * 12 + ' sec' : (r.count * 12 / 60).toFixed(1) + ' min', 'of Nicole Kidman (12 seconds a show)') + stat(Math.round((r.count * 25) / 60) + ' h', 'of trailers and ads (about 25 min a show)') +
       stat(r.count * 2, 'A-Lister claps heard (two per pre-roll)') + stat(Math.round(r.minutes / r.count || 0) + ' min', 'average runtime') + '</div>'));
 
     const topCo = co.slice(0, 2).map(([n]) => n).join(' & ');
@@ -321,9 +508,11 @@
       '<div class="rule"><p>' + (rep ? 'Most rewatched: ' + esc(r.fmtTitle(rep[0])) : 'No rewatches') + '</p></div>' +
       ''));
 
-    const keep = keys ? out.filter((h) => keys.includes(/data-key="(\w+)"/.exec(h)[1])) : out;
-    cardsEl.innerHTML = keep.join('');
-    watchCards();
+    const keep = keys ? out.filter((h) => keys.includes(/data-key="([\w-]+)"/.exec(h)[1])) : out;
+    story.parts = keep;
+    story.at = 0;
+    cardsEl.innerHTML = '';
+    revealMore();
   }
   /* ---------- Linear ticket-buying flow ---------- */
   const DAYS3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -331,7 +520,7 @@
   const hm = (min) => Math.floor(min / 60) + ' HR ' + (min % 60) + ' MIN';
   const timeLabel = (h, m) => (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? 'am' : 'pm');
   const STEPS = ['Theater', 'Showtime', 'Seats', 'Entourage', 'Checkout'];
-  const SUMMARY = ['intro', 'year', 'planner', 'fell', 'crew', 'rewatch', 'fun', 'share'];
+  const SUMMARY = ['intro', 'q-year', 'year', 'q-planner', 'planner', 'q-fell', 'fell', 'q-crew', 'crew', 'q-rewatch', 'rewatch', 'fun', 'share'];
   const backIcon = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 
@@ -507,7 +696,7 @@
     let g = '<div class="seatmap" style="grid-template-columns:18px repeat(' + plan.maxNum + ',minmax(0,1fr))">';
     plan.letters.forEach((L, ri) => {
       g += '<span class="sr">' + L + '</span>';
-      for (let n = 1; n <= plan.maxNum; n++) {
+      for (let n = plan.maxNum; n >= 1; n--) {
         const k = L + n, c = plan.cnt.get(k) || 0;
         g += c
           ? '<button class="seat av" type="button" data-s="' + k + '" aria-pressed="' + (k === state.seat) + '" aria-label="Row ' + L + ' seat ' + n + ', you sat here ' + plural(c, 'time') + '" style="--d:' + (ri * 35 + n * 4) + 'ms"></button>'
@@ -523,6 +712,7 @@
       '</div>' +
       '<div class="smap"><svg class="arc" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M8 34 Q200 -6 392 34" fill="none" stroke="#fff" stroke-width="3"/></svg><p class="scr">SCREEN</p>' + g + '</div>' +
       '<p class="spick" id="spick"></p>' +
+      '<div class="smovies" id="smovies"></div>' +
       '<div class="slegend"><span><i class="seat av"></i>Sat here before</span><span><i class="seat sel"></i>Selected</span><span><i class="seat oc"></i>Never</span></div>',
       'Continue');
   }
@@ -535,7 +725,7 @@
     const box = '<span class="cbox" aria-hidden="true"></span>';
     const star = (on) => '<svg class="cstar' + (on ? ' on' : '') + '" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill="' + (on ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
     return shell(4, 'Select A-List Entourage Members', null,
-      callout(r.youBooked >= r.count / 2 ? 'You\'re the organizer' : 'Your friends book, you show up', 'You booked for the group ' + plural(r.youBookedGroup, 'time') + '. Friends got you in ' + plural(gotTotal, 'time') + '. Biggest crew: ' + (r.biggest ? r.biggest.crew : 1) + ', for ' + esc(r.biggest ? r.fmtTitle(r.biggest.movie) : '') + '.') +
+      callout(r.youBooked >= r.count / 2 ? 'You\'re the organizer' : 'Your friends book, you show up', 'You booked for the group ' + plural(r.youBookedGroup, 'time') + '. Friends got you in ' + plural(gotTotal, 'time') + '.') +
       '<div class="elist" role="group" aria-label="Entourage members">' +
         '<div class="erow me">' + '<span class="cbox on" aria-hidden="true"></span><span class="et"><b>' + esc(r.self || 'You') + ' (Me)</b><i>Make this one of my AMC Stubs A-List movie reservations. See your savings at checkout.</i></span></div>' +
         r.coWatchers.map(([n, c], i) =>
@@ -611,6 +801,13 @@
     for (const b of $('v-step').querySelectorAll('.seat.av')) b.setAttribute('aria-pressed', b.dataset.s === s);
     const n = s ? state.r.seats.filter((x) => x.row + x.num === s).length : 0;
     el.textContent = s ? 'Row ' + s[0] + ', seat ' + s.slice(1) + ': you sat here ' + plural(n, 'time') + '. Tap any lit seat to change.' : '';
+    const box = $('smovies');
+    if (!box) return;
+    const r = state.r;
+    const shows = s ? r.shows.filter((x) => x.seats.includes(s)) : [];
+    box.innerHTML = shows.length ? '<p class="sub">What you saw from here</p><div class="smrow">' + shows.map((x, i) =>
+      '<div class="smv">' + tile(x.movie, x.local.year, i, r) + '<b>' + esc(r.fmtTitle(x.movie)) + '</b><small>' + fmtDate(x.local) + ' · ' + esc(short(x.theatre)) + '</small></div>').join('') + '</div>' : '';
+    loadPosters(box);
   }
 
   function showTicket() {

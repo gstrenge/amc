@@ -438,3 +438,58 @@ textarea{width:100%;height:120px;background:#111116;color:#fff;border:1.5px soli
 .face{position:relative;padding-bottom:46px}
 .face > .fine{position:absolute;left:0;right:0;bottom:16px;margin:0;font-size:12px;font-weight:600;text-align:center;opacity:.6}
 .ytabs span.tab{display:inline-flex;align-items:center;color:var(--blue);border-bottom:4px solid var(--blue)}
+
+/* Seat step: what you saw from the selected seat */
+.smovies .sub{margin:0 0 10px;text-align:center}
+.smrow{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.smv{width:92px;display:flex;flex-direction:column;gap:4px;text-align:center;font-size:12px;line-height:1.2;animation:tileIn .4s backwards}
+.smv .ltile{font-size:11px;padding:6px;animation:none}
+.smv b{font-weight:600;font-size:13px}
+.smv small{color:var(--mut)}
+.step .slegend{margin-top:8px;padding-top:18px;border-top:1px solid #2a2a40}
+
+/* Guessing games */
+.quiz .face h2{font-size:clamp(26px,6.6vw,34px)}
+.qgrid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px}
+.qopt{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:0;border:0;background:none;color:#fff;font:inherit;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.qopt:disabled{cursor:default;color:#fff}
+.qposter{position:relative;display:block}
+.qposter .ltile{display:flex;border:2px solid transparent;transition:transform .25s,border-color .25s,opacity .35s,filter .35s}
+.qopt:not(:disabled):hover .ltile,.qopt:focus-visible .ltile{transform:translateY(-4px);border-color:#ffffffa0}
+.qt{font-size:13px;line-height:1.2;font-weight:600}
+.qv{font-style:normal;font-size:13px;font-weight:700;color:var(--gold);opacity:0;transform:translateY(-4px);transition:opacity .35s .2s,transform .35s .2s}
+.quiz.done .qv{opacity:1;transform:none}
+.quiz.done .qopt:not(.right) .ltile{opacity:.45;filter:grayscale(.7)}
+.quiz.done .qopt.right .ltile{border-color:var(--gold);box-shadow:0 0 0 3px #d8ad4f55,0 10px 30px #d8ad4f40;animation:qpop .55s cubic-bezier(.3,1.6,.5,1)}
+.quiz.done .qopt.wrong .ltile{border-color:var(--red);opacity:.7;animation:qshake .4s}
+.qres{min-height:1.4em;font-size:17px;line-height:1.4}
+.qres b{color:var(--gold)}
+.qfoot{display:flex;justify-content:flex-end;align-items:center;gap:12px;min-height:48px}
+.quiz.done .qnext:not([hidden]){animation:calloutIn .4s backwards .3s}
+@keyframes qpop{0%{transform:scale(.92)}60%{transform:scale(1.06)}100%{transform:none}}
+@keyframes qshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
+/* Month guess: a 4×3 calendar whose tiles fill into a bar chart on reveal */
+.qm{position:relative;height:66px;border-radius:12px;border:1.5px solid #ffffff2a;background:#ffffff08;overflow:hidden;justify-content:center;align-items:center;gap:0;transition:border-color .25s,transform .2s}
+.qm:not(:disabled):hover,.qm:focus-visible{border-color:#fff;transform:translateY(-2px)}
+.qm i{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(#e2183699,#8a0c2599);transition:height .8s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--d) * 45ms)}
+.quiz.done .qm i{height:var(--mh)}
+.qm span{position:relative;font-weight:700;font-size:17px}
+.qm .qv{position:relative;color:#fff;font-size:13px;transform:none}
+.quiz.done .qm.right{border-color:var(--gold);box-shadow:0 0 0 3px #d8ad4f44;animation:qpop .55s cubic-bezier(.3,1.6,.5,1) .5s backwards}
+.quiz.done .qm.right i{background:linear-gradient(#f2c25b,#a87a1e)}
+.quiz.done .qm.right span,.quiz.done .qm.right .qv{color:#2a1a00}
+.quiz.done .qm.wrong{border-color:var(--red);animation:qshake .4s}
+
+/* Crew guess: people bubbles gathering onto each poster */
+.bubs{position:absolute;left:4px;right:4px;bottom:6px;display:flex;flex-wrap:wrap-reverse;justify-content:center;gap:3px;z-index:2;pointer-events:none}
+.bub{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:800;font-style:normal;color:#fff;background:hsl(var(--bh) 55% 42%);border:2px solid #14061f;box-shadow:0 2px 6px #0008;transition:transform .8s cubic-bezier(.3,1.25,.5,1),opacity .35s;transition-delay:calc(var(--k,0) * 55ms + .15s)}
+.bub.me{background:var(--gold);color:#3a2600}
+.quiz.done .qopt:not(.right) .bub{opacity:.75}
+
+@media (prefers-reduced-motion:reduce){.qv,.qm i,.bub{transition:none}.quiz.done .qopt .ltile,.qm{animation:none}}
+.qnext[hidden]{display:none}
+.smovies:not(:empty){padding-top:6px}
+.smovies .sub{margin-top:4px}
+/* Guess cards and the seat strip already print the title under each poster, so no title on the tile itself. */
+.qposter .ltile > span,.smv .ltile > span{display:none}
