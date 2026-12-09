@@ -493,3 +493,6 @@ textarea{width:100%;height:120px;background:#111116;color:#fff;border:1.5px soli
 .smovies .sub{margin-top:4px}
 /* Guess cards and the seat strip already print the title under each poster, so no title on the tile itself. */
 .qposter .ltile > span,.smv .ltile > span{display:none}
+/* Keep the colored fallback out of the guess posters' 2px highlight border, and drop it once a real poster loads (no tinted fringe at the rounded edges). */
+.qposter .ltile{background-clip:padding-box}
+.ltile.has-img{background:none}
