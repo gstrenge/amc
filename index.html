@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMC Wrapped</title>
+<meta name="claude:search" content="An unofficial year-in-review for AMC Theatres moviegoers. People install a bookmarklet, export their own AMC order history as a JSON file, and load it here to swipe through story cards about their theaters, seats, showtimes, friends and A-List value. Dark cinema look with red and gold, similar to Spotify Wrapped.">
+<meta name="description" content="Your year at the movies, built from your own AMC order history. Unofficial, runs entirely in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div id="disclaimer" class="modal" role="dialog" aria-modal="true" aria-labelledby="dis-h" aria-describedby="dis-p" hidden>
+  <div class="mcard">
+    <p class="kick">Heads up</p>
+    <h2 id="dis-h">Not affiliated with AMC</h2>
+    <p id="dis-p">AMC Wrapped is an unofficial fan project made for friends. It is not affiliated with, endorsed by, sponsored by or connected to AMC Theatres or AMC Entertainment Holdings. AMC, AMC Stubs and A-List are trademarks of their owner and are used here only to describe your own order history.</p>
+    <p class="note">Your data never leaves your browser. Nothing is uploaded or stored.</p>
+    <button class="btn red wide" id="dis-ok" type="button">I understand</button>
+  </div>
+</div>
+<main id="landing">
+  <nav class="topnav" aria-label="Site">
+    <a class="mark" href="#" aria-label="AMC Wrapped home"><span>Wrapped</span><small>UNOFFICIAL</small></a>
+    <a class="navlink" href="#setup">Get started</a>
+  </nav>
+  <p class="promo"><b>Unofficial</b> year-in-review, made for friends. Not affiliated with AMC Theatres.</p>
+  <header class="hero">
+    <div class="wrap">
+      <h1>Your year at the movies</h1>
+      <p class="lede">Built from your own AMC order history: your theater, your row, your crew, and whether A-List paid off.</p>
+      <div class="cta">
+        <a class="btn red" href="#setup">Get started</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="steps" aria-labelledby="how-h">
+    <div class="wrap">
+    <h2 id="how-h" class="sect">How it works</h2>
+    <ol>
+      <li><b>Install the AMC Export bookmark.</b> One time, about a minute.</li>
+      <li><b>Run it on amctheatres.com</b> while you're signed in. It reads your order history in your browser.</li>
+      <li><b>Open your Wrapped.</b> Tap "Open my Wrapped" in the panel, or load the file it saves below.</li>
+    </ol>
+    </div>
+  </section>
+
+  <section class="wrap" id="setup" aria-labelledby="setup-h">
+    <h2 id="setup-h" class="sect">Install the bookmark</h2>
+    <div class="stub">
+      <a id="drag" class="btn white big" href="#" title="Drag me to your bookmarks bar">AMC Export</a>
+      <p>On a computer, drag this button onto your bookmarks bar. On a phone, follow the steps for your device.</p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Your device">
+      <button class="tab" role="tab" id="t-desktop" aria-controls="p-desktop" aria-selected="true" type="button">Computer</button>
+      <button class="tab" role="tab" id="t-ios" aria-controls="p-ios" aria-selected="false" type="button">iPhone (Safari)</button>
+      <button class="tab" role="tab" id="t-android" aria-controls="p-android" aria-selected="false" type="button">Android (Chrome)</button>
+    </div>
+    <div id="p-desktop" role="tabpanel" aria-labelledby="t-desktop">
+      <ol class="num">
+        <li>Show your bookmarks bar: <b>Ctrl+Shift+B</b> (Windows) or <b>Cmd+Shift+B</b> (Mac).</li>
+        <li>Drag the yellow <b>AMC Export</b> button onto the bar. If that doesn't work, tap <b>Copy code</b>, add any page as a bookmark, and paste the code in as its URL.</li>
+        <li>Go to <b>amctheatres.com</b>, sign in, and click <b>AMC Export</b>.</li>
+      </ol>
+    </div>
+    <div id="p-ios" role="tabpanel" aria-labelledby="t-ios" hidden>
+      <ol class="num">
+        <li>Tap <b>Copy code</b> below.</li>
+        <li>In Safari, open any page, tap <b>Share</b> › <b>Add Bookmark</b>, name it <b>AMC Export</b>, save.</li>
+        <li>Open <b>Bookmarks</b> › <b>Edit</b>, tap <b>AMC Export</b>, replace the address with the code, tap <b>Done</b>.</li>
+        <li>Go to <b>amctheatres.com</b>, sign in, then open <b>Bookmarks</b> and tap <b>AMC Export</b>.</li>
+      </ol>
+    </div>
+    <div id="p-android" role="tabpanel" aria-labelledby="t-android" hidden>
+      <ol class="num">
+        <li>Tap <b>Copy code</b> below.</li>
+        <li>In Chrome, bookmark any page (the star), tap <b>Edit</b>, name it <b>amcexport</b>, and paste the code as the URL.</li>
+        <li>Go to <b>amctheatres.com</b> and sign in. Type <b>amcexport</b> in the address bar and tap the bookmark suggestion.</li>
+      </ol>
+    </div>
+    <p class="note">Other phone browsers (Chrome on iPhone, Firefox) may not run bookmarks like this.</p>
+    <div class="row">
+      <button class="btn white" id="copy" type="button">Copy code</button>
+      <span id="copy-msg" class="note" role="status"></span>
+    </div>
+    <details class="code">
+      <summary>Show the code</summary>
+      <textarea id="src" readonly aria-label="Bookmarklet code"></textarea>
+    </details>
+  </section>
+
+  <section class="wrap" id="load" aria-labelledby="load-h">
+    <h2 id="load-h" class="sect">Open your Wrapped</h2>
+    <p>If "Open my Wrapped" in the panel didn't work, use <b>Download JSON</b> there and load the file here.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".json,application/json">
+      <span><b>Choose your amc-history file</b><br>or drop it here</span>
+    </label>
+    <details class="paste">
+      <summary>Or paste the JSON (from "Copy JSON")</summary>
+      <textarea id="paste" aria-label="Paste exported JSON" placeholder='{"exporter":"amc-wrapped", ...}'></textarea>
+      <button class="btn red" id="paste-go" type="button">Open my Wrapped</button>
+    </details>
+    <p id="load-msg" class="note" role="status"></p>
+  </section>
+
+  <section class="wrap faq" aria-labelledby="faq-h">
+    <h2 id="faq-h" class="sect">Good to know</h2>
+    <p><b>Where does my data go?</b> Nowhere. The bookmark reads your history on amctheatres.com, and this page does the math in your browser. Nothing is uploaded or stored.</p>
+    <p><b>What does it read?</b> The last year of your AMC order history: movies, theaters, auditoriums, seats, showtimes, A-List group names, prices, food orders and A-List charges. Your card's last four digits are removed.</p>
+    <p><b>Why are some movies missing?</b> Fully refunded tickets and reservations without a seat don't count as movies watched. They show up as plans that fell through.</p>
+  </section>
+  <footer class="wrap foot">Not affiliated with or endorsed by AMC Theatres. AMC and A-List are trademarks of their owner.<br>Movie posters come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+</main>
+
+<div id="app" hidden>
+  <section id="v-movies" class="view" aria-labelledby="mv-h">
+    <header class="apphead">
+      <h1 id="mv-h">See a Movie</h1>
+      <button class="icon" id="to-landing" type="button" aria-label="Load a different file">
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="9.5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 19c1.4-2.6 3.8-4 6.5-4s5.1 1.4 6.5 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      </button>
+    </header>
+    <div class="ytabs" id="ytabs" role="tablist" aria-label="Year"></div>
+    <div id="feature"></div>
+  </section>
+  <section id="v-step" class="view step" hidden></section>
+  <section id="v-story" class="view story" hidden>
+    <div class="bar">
+      <button class="icon" id="story-back" type="button" aria-label="Back to start">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="bar-title" id="story-title"></span>
+      <span class="pos" id="pos" aria-live="polite"></span>
+    </div>
+    <div class="cards" id="cards" tabindex="0" aria-label="Your Wrapped, scroll for the next card"></div>
+  </section>
+  <div id="ticket" class="tlayer" hidden></div>
+</div>
+
+<script src="assets/config.js"></script>
+<script src="assets/stats.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
