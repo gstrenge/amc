@@ -73,3 +73,11 @@ The exporter picks AMC's history filter to match. "Past year" (`1y`) covers the 
 Exports contain full names of A-List group members and confirmation numbers. Never commit one to the repo. The site never uploads anything; the file stays in the visitor's browser.
 
 Not affiliated with or endorsed by AMC Theatres.
+
+## Favicon and link preview
+
+- Tab icon: `assets/favicon.svg`, with `assets/favicon-32.png` as a fallback and `assets/apple-touch-icon.png` (180×180) for iPhone home screens.
+- Link preview (iMessage, Slack, Discord and others): `assets/og-image.jpg`, 1200×630, under 100 KB.
+- To change either one, replace the file but keep its name. If you rename a file, update the matching `<link>` or `<meta>` tag at the top of `index.html`.
+- `og:image` and `og:url` must be absolute URLs. If the site moves, update both.
+- Apps cache previews. After you change the image, links you already sent can show the old one for a while. To refresh it, paste the URL with `?v=2` on the end, or use a preview debugger such as https://www.opengraph.xyz.
