@@ -120,7 +120,6 @@ textarea{width:100%;height:120px;background:#111116;color:#fff;border:1.5px soli
 .seatgrid i{display:block;aspect-ratio:1;border-radius:2px;background:#2b1236}
 .screen{height:6px;border-radius:3px;background:linear-gradient(90deg,transparent,#e7dff0,transparent);margin:4px 18px 0}
 .screen+small{display:block;text-align:center;font-size:10px;letter-spacing:.3em;color:var(--mut);margin-bottom:2px}
-.map{width:100%;height:auto;display:block;background:#1a0826;border-radius:16px}
 .hint{text-align:center;color:var(--mut);font-size:14px;padding-top:10px}
 .card.red .hint{color:#ffdbe1}
 .share{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
@@ -140,8 +139,6 @@ textarea{width:100%;height:120px;background:#111116;color:#fff;border:1.5px soli
 .card.in .vbars i{height:var(--h)}
 .seatgrid i{opacity:0;transform:scale(.4);transition:opacity .3s,transform .3s;transition-delay:var(--d)}
 .card.in .seatgrid i{opacity:1;transform:none}
-.map circle{transform-box:fill-box;transform-origin:center;transform:scale(0);transition:transform .5s cubic-bezier(.3,1.6,.5,1) .3s}
-.card.in .map circle{transform:none}
 
 /* See a Movie */
 .apphead{display:flex;align-items:center;justify-content:space-between;padding:22px max(5vw,18px) 6px}
@@ -275,7 +272,7 @@ textarea{width:100%;height:120px;background:#111116;color:#fff;border:1.5px soli
 .tlayer.torn .tk-go{visibility:hidden}
 .tlayer.dark .tk{transition:opacity .4s;opacity:0}
 @keyframes fadeIn{to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.tk{transform:none}.tk-go{opacity:1}.card:not(.in) .face{transform:none;opacity:1}.seatgrid i,.map circle{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tk{transform:none}.tk-go{opacity:1}.card:not(.in) .face{transform:none;opacity:1}.seatgrid i{opacity:1;transform:none}}
 
 /* Feature screen */
 .feat{display:grid;grid-template-columns:minmax(0,1fr);max-width:1000px;margin:0 auto}
@@ -318,10 +315,8 @@ textarea{width:100%;height:120px;background:#111116;color:#fff;border:1.5px soli
 @keyframes calloutIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes growW{from{width:0}}
 @keyframes growH{from{height:0}}
-@keyframes popIn{from{transform:scale(0)}}
 .step .fill{width:var(--w);animation:growW 1s cubic-bezier(.2,.8,.2,1) backwards .25s}
 .step .vbars i{height:var(--h);animation:growH .9s cubic-bezier(.2,.8,.2,1) backwards .25s}
-.step .map circle{transform:none;animation:popIn .5s cubic-bezier(.3,1.6,.5,1) backwards .35s}
 
 /* Theatre list */
 .tlist{display:flex;flex-direction:column}
@@ -488,3 +483,5 @@ textarea{width:100%;height:120px;background:#111116;color:#fff;border:1.5px soli
 /* Keep the colored fallback out of the guess posters' 2px highlight border, and drop it once a real poster loads (no tinted fringe at the rounded edges). */
 .qposter .ltile{background-clip:padding-box}
 .ltile.has-img{background:none}
+/* Step pages scroll as a whole: don't let flexbox squash the map (or anything else) to fit the screen. */
+.stepbody > *{flex-shrink:0}

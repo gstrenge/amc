@@ -338,30 +338,6 @@
   const vbars = (items, cls) => { const max = Math.max(1, ...items.map((x) => x.n)); return '<div class="vbars' + (cls ? ' ' + cls : '') + '" role="img" aria-label="' + esc(items.map((x) => x.label + ' ' + x.n).join(', ')) + '">' + items.map((x) => '<div><b>' + (x.n || '') + '</b><i class="' + (x.n === max ? 'top' : '') + '" style="--h:' + Math.round((x.n / max) * (cls === 'slant' ? 55 : 100)) + '%"></i><span>' + esc(x.label) + '</span></div>').join('') + '</div>'; };
   const stat = (v, k) => '<div class="stat"><div class="v">' + esc(v) + '</div><div class="k">' + esc(k) + '</div></div>';
 
-  function mapSvg(theatres) {
-    const pts = theatres.filter((t) => t.lat != null && t.lon != null);
-    if (!pts.length) return '';
-    const W = 380, H = 220, pad = 34;
-    const lat0 = pts.reduce((a, t) => a + t.lat, 0) / pts.length;
-    const kx = Math.cos((lat0 * Math.PI) / 180);
-    const xs = pts.map((t) => t.lon * kx), ys = pts.map((t) => t.lat);
-    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-    const span = Math.max(maxX - minX, maxY - minY, 0.02);
-    const sc = Math.min((W - 2 * pad) / span, (H - 2 * pad) / span);
-    const cx = (W - (maxX - minX) * sc) / 2, cy = (H - (maxY - minY) * sc) / 2;
-    const maxN = Math.max(...pts.map((t) => t.n));
-    let g = '';
-    for (let i = 1; i < 6; i++) g += '<line x1="' + (i * W) / 6 + '" y1="0" x2="' + (i * W) / 6 + '" y2="' + H + '" stroke="#3b2448"/>';
-    for (let i = 1; i < 4; i++) g += '<line x1="0" y1="' + (i * H) / 4 + '" x2="' + W + '" y2="' + (i * H) / 4 + '" stroke="#3b2448"/>';
-    const dots = pts.map((t, i) => {
-      const x = cx + (t.lon * kx - minX) * sc, y = H - (cy + (t.lat - minY) * sc);
-      const r = 7 + 13 * Math.sqrt(t.n / maxN);
-      return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + (i === 0 ? '#d8ad4f' : '#e21836') + '" fill-opacity=".85" stroke="#1a0826" stroke-width="2"/>' +
-        '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + (i === 0 ? '#3a2600' : '#fff') + '">' + (i + 1) + '</text>';
-    }).join('');
-    return '<svg class="map" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Map of the theaters you visited, numbered by visits">' + g + dots + '</svg>';
-  }
-
   function seatGrid(seats) {
     if (!seats.length) return '';
     const rows = [...new Set(seats.map((s) => s.row))].sort((a, b) => a.length - b.length || a.localeCompare(b));
@@ -404,7 +380,6 @@
     const top = r.theatres[0];
     out.push(card('', 'Your theater',
       '<h2>' + esc(top.name) + '</h2><p class="lead">' + plural(top.n, 'visit') + ', ' + Math.round(top.minutes / 60) + ' hours. ' + (top.n / r.count >= 0.5 ? 'Basically your living room.' : 'Your home base.') + '</p>' +
-      mapSvg(r.theatres) +
       bars(r.theatres.map((t, i) => ({ label: (i + 1) + '. ' + short(t.name), right: plural(t.n, 'visit') + ' · ' + (t.minutes / 60).toFixed(1) + ' h', n: t.n })))));
 
     const fa = r.auds[0];
@@ -655,7 +630,6 @@
     const share = top.n / r.count;
     return shell(1, 'Choose a theater', null,
       callout(plural(top.n, 'visit') + ' to ' + esc(short(top.name)), Math.round(share * 100) + '% of your movies, ' + Math.round(top.minutes / 60) + ' hours in the dark. ' + (share >= 0.5 ? 'Basically your living room.' : 'Your home base.')) +
-      mapSvg(r.theatres) +
       '<div class="tlist" role="radiogroup" aria-label="Theaters you visited">' + r.theatres.map((t, i) =>
         '<button class="trow" type="button" role="radio" data-th="' + esc(t.name) + '" aria-checked="' + (t.name === state.theatre) + '">' +
           '<span class="tn">' + (i + 1) + '.</span>' +
